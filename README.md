@@ -22,12 +22,13 @@ V1 combines a Simulink microgrid model with a SystemVerilog controller using sig
 |---|---|
 | M1 - Simulink plant, reference controller, and logging | **DONE** |
 | M2 - Five-state RTL FSM and regression tests | **DONE** |
-| M3 - Closed-loop plant scenarios and plots | **NOT STARTED** |
+| M3 - Closed-loop plant scenarios and plots | **IN PROGRESS** |
 
 Current verification results:
 
 - **105 directed checks passed**
 - **0 mismatches across 199 compared samples**
+- **First closed-loop charging scenario passes 7 checks**
 - The first two of 201 loaded samples are skipped for the two-clock pipeline latency; tolerance is +/-16 LSB
 
 ## Verification Waveforms
@@ -96,7 +97,7 @@ For Q8.8 values: `real value = integer value / 256`.
 
 ## Known Open Items
 
-- The M3 closed-loop plant simulation has not started.
+- Five closed-loop scenarios, CSV logging, plotting, and full M3 checks remain.
 
 ## Roadmap
 
@@ -104,7 +105,7 @@ For Q8.8 values: `real value = integer value / 256`.
 
 Build the closed-loop testbench plant and run six scenarios:
 
-1. High solar and low load
+1. High solar and low load - complete
 2. Low solar and high load
 3. Battery nearly full
 4. Battery nearly empty
@@ -158,6 +159,20 @@ vvp tb.vvp
 ```
 
 Expected result: **0 mismatches across 199 compared samples**. The first two samples are skipped while the pipeline fills.
+
+### Closed-loop charging scenario
+
+```bash
+iverilog -g2012 -o closed_loop.vvp rtl/battery_fsm_pkg.sv rtl/battery_fsm.sv tb/closed_loop_tb.sv
+vvp closed_loop.vvp
+```
+
+Expected summary:
+
+```text
+7 checks, 0 failures
+ALL CHECKS PASSED
+```
 
 ### Regenerate the vectors
 
