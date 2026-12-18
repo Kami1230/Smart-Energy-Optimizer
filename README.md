@@ -28,7 +28,7 @@ Current verification results:
 
 - **105 directed checks passed**
 - **0 mismatches across 199 compared samples**
-- **First closed-loop charging scenario passes 7 checks**
+- **First closed-loop charging scenario passes 7 checks and writes a CSV log**
 - The first two of 201 loaded samples are skipped for the two-clock pipeline latency; tolerance is +/-16 LSB
 
 ## Verification Waveforms
@@ -97,7 +97,7 @@ For Q8.8 values: `real value = integer value / 256`.
 
 ## Known Open Items
 
-- Five closed-loop scenarios, CSV logging, plotting, and full M3 checks remain.
+- Five closed-loop scenarios, reusable scenario infrastructure, plotting, and full M3 checks remain.
 
 ## Roadmap
 
@@ -174,6 +174,14 @@ Expected summary:
 ALL CHECKS PASSED
 ```
 
+The scenario writes `results/high_solar_low_load.csv` with one row per plant step.
+
+Plot the controller state from the generated CSV:
+
+```matlab
+run("scripts/plot_closed_loop_results.m")
+```
+
 ### Regenerate the vectors
 
 Open `SmartEnergyOptimizer.prj` in MATLAB and run:
@@ -192,6 +200,7 @@ vectors/                    Shared Q8.8 regression vectors
 scripts/                    MATLAB vector-export script
 docs/                       Design notes and waveform results
 archive/                    Previous models and retired test scaffolds
+results/                    Generated closed-loop CSV logs (ignored by Git)
 fw/                         Arduino firmware (planned)
 ```
 

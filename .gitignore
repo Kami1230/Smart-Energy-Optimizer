@@ -43,3 +43,6 @@ codegen/
 # Verilog simulation output files
 *.vvp
 *.vcd
+
+results/*.csv
+!results/.gitkeep
