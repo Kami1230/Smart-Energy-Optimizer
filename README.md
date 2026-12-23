@@ -22,13 +22,13 @@ V1 combines a Simulink microgrid model with a SystemVerilog controller using sig
 |---|---|
 | M1 - Simulink plant, reference controller, and logging | **DONE** |
 | M2 - Five-state RTL FSM and regression tests | **DONE** |
-| M3 - Closed-loop plant scenarios and plots | **IN PROGRESS** |
+| M3 - Closed-loop plant scenarios and plots | **DONE** |
 
 Current verification results:
 
 - **105 directed checks passed**
 - **0 mismatches across 199 compared samples**
-- Closed-loop tests cover charging, discharging, changing power, SoC limits, the dead zone, and fault cutoff and clear.
+- **All nine closed-loop scenarios pass**, covering charging, discharging, changing power, SoC limits, the dead zone, and fault cutoff and clear.
 - The first two of 201 loaded samples are skipped for the two-clock pipeline latency; tolerance is +/-16 LSB
 
 ## Verification Waveforms
@@ -98,8 +98,7 @@ For Q8.8 values: `real value = integer value / 256`.
 
 ## Known Open Items
 
-- Regenerate and inspect the updated four-signal plots, then document scenario observations.
-- Confirm the M3 results are reproducible before tagging `v1.0-sim`.
+- Push the `v1.0-sim` tag to publish the simulation baseline.
 
 ## Roadmap
 
@@ -196,6 +195,8 @@ run("scripts/plot_closed_loop_results.m")
 ```
 
 The script processes every CSV in `results/`, briefly previews each plot, and saves a PNG in `results/plots/`. Each image shows SoC, surplus and battery command, and controller state; the SoC and dead-zone reference lines are approximate. Generated CSVs and PNGs are ignored by Git, and rerunning the script overwrites matching images.
+
+In the current simulations, the charging and discharging scenarios reach their respective SoC thresholds and return to idle. The changing-power and rapid-demand plots show the command ramping as the controller changes state. Under extended low generation, the controller returns to idle near critical SoC and maintains a zero command.
 
 ### Regenerate the vectors
 
