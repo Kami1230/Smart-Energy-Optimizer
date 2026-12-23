@@ -237,6 +237,13 @@ module closed_loop_tb;
         end
 
         set_power_inputs(LOW_SOLAR_A, HIGH_LOAD_A);
+        @(negedge clk);
+        #1;
+        checks++;
+        if (state !== IDLE) begin
+            errors++;
+            $display("FAIL: FSM did not reach IDLE");
+        end
 
         repeat (LOW_SOLAR_CYCLES) @(negedge clk);
         #1;
@@ -253,6 +260,14 @@ module closed_loop_tb;
         end
         
         set_power_inputs(HIGH_SOLAR_A, LOW_LOAD_A);
+        @(negedge clk);
+        #1;
+        checks++;
+        if (state !== IDLE) begin
+            errors++;
+            $display("FAIL: FSM did not reach IDLE");
+        end
+
         repeat (HIGH_SOLAR_CYCLES) @(negedge clk);
         #1;
         checks++;
@@ -277,7 +292,6 @@ module closed_loop_tb;
         1'b1);
 
         repeat(5) begin
-            set_power_inputs(RAPID_SOLAR_A, LOW_DEMAND_LOAD_A);
             repeat (LOW_LOAD_CYCLES) @(negedge clk);
             #1;
             checks++;
@@ -293,6 +307,13 @@ module closed_loop_tb;
             end
 
             set_power_inputs(RAPID_SOLAR_A, HIGH_DEMAND_LOAD_A);
+            @(negedge clk);
+            #1;
+            checks++;
+            if (state !== IDLE) begin
+                errors++;
+                $display("FAIL: FSM did not reach IDLE");
+            end
 
             repeat (HIGH_LOAD_CYCLES - 1) @(negedge clk);
             #1;
@@ -311,6 +332,15 @@ module closed_loop_tb;
                 errors++;
                 $display("FAIL: FAIL command did not ramp down");
             end
+
+            set_power_inputs(RAPID_SOLAR_A, LOW_DEMAND_LOAD_A);
+            @(negedge clk);
+            #1;
+            checks++;
+            if (state !== IDLE) begin
+                errors++;
+                $display("FAIL: FSM did not reach IDLE");
+            end
         end
     endtask
 
@@ -326,6 +356,123 @@ module closed_loop_tb;
                 $display("FAIL: protection did not hold");
             end
         end
+    endtask
+
+    task automatic run_dead_zone;
+        integer phase;
+        real load;
+
+        start_scenario(
+            INITIAL_SOC, 
+            HIGH_SOLAR_A, 
+            LOW_LOAD_A, 
+            1'b1, 
+            1'b1
+        );
+
+        for (phase = 0; phase < 3; phase++) begin
+            if (phase == 0) begin
+                set_power_inputs(LOW_SOLAR_A, HIGH_LOAD_A);
+                load = 5.0;
+            end else begin
+                set_power_inputs(HIGH_SOLAR_A, LOW_LOAD_A);
+                if (phase == 1)
+                    load = 3.0;
+                else
+                    load = 1.0;
+            end
+
+            repeat (8) @(negedge clk);
+            #1;
+            checks++;
+            if ((phase == 0 && (state !== DISCHARGING || ($signed(battery_cmd) < 0) !== 1'b1)) ||
+                (phase != 0 && (state !== CHARGING || ($signed(battery_cmd) > 0) !== 1'b1))) begin
+                errors++;
+                $display("FAIL: dead-zone setup did not reach active state");
+            end
+
+            set_power_inputs(3.0, load);
+            @(negedge clk);
+            #1;
+            checks++;
+            if (state !== IDLE) begin
+                errors++;
+                $display("FAIL: FSM did not enter IDLE at surplus %0.1f A", 3.0 - load);
+            end
+
+            repeat (10) @(negedge clk);
+            #1;
+            checks++;
+            if (state !== IDLE || battery_cmd !== 0) begin
+                errors++;
+                $display("FAIL: command did not reach zero at surplus %0.1f A", 3.0 - load);
+            end
+        end
+    endtask
+
+    task automatic run_fault_cutoff;
+        start_scenario(
+            INITIAL_SOC,            // initial SoC
+            HIGH_SOLAR_A,           // solar
+            LOW_LOAD_A,             // load
+            1'b1,                   // charger connected
+            1'b0                    // load connection
+        );
+
+        @(negedge clk);
+        $display("Initial: SoC=%0.3f state=%0d", soc_real, state);
+        checks++;
+        if (state != CHARGING) begin
+            errors++;
+            $display("FAIL: FSM did not enter CHARGING");
+        end
+
+        wait(battery_cmd > 0)
+
+        fault_detect = 1'b1;
+        
+        repeat(4) begin
+            @(posedge clk);
+            #1
+            checks++;
+            if (state !== FAULT) begin
+                errors++;
+                $display("FAIL: FSM did not reach fail");
+            end
+            checks++;
+            if (battery_cmd !== 0) begin
+                errors++;
+                $display("FAIL: Command did not reach zero");
+            end
+        end
+
+        fault_detect = 0;
+
+        @(posedge clk);
+        #1;
+
+        checks++;
+        if (state !== FAULT) begin
+            errors++;
+            $display("FAIL: FSM did not reach fail");
+        end
+
+        fault_clear = 1'b1;
+
+        @(posedge clk);            
+        #1;
+        checks++;
+        if (state !== IDLE) begin
+            errors++;
+            $display("FAIL: FSM did not reach idle");
+        end
+        checks++;
+        if (battery_cmd !== 0) begin
+            errors++;
+            $display("FAIL: Command did not reach zero");
+        end
+
+        fault_clear = 0;
     endtask
     
     always @(negedge clk) begin
@@ -346,6 +493,12 @@ module closed_loop_tb;
                 soc_real = 1.0;
             else if (soc_real < 0.0)
                 soc_real = 0.0;
+            
+            checks++;
+            if ((soc_real > 1.0) || (soc_real < 0.0)) begin
+                errors++;
+                $display("FAIL: clamping failed");
+            end
 
             soc = $rtoi(soc_real * 256.0);
         end
@@ -370,7 +523,7 @@ module closed_loop_tb;
     initial begin
         if (!$value$plusargs("SCENARIO=%d", scenario_id))
             $fatal(1, "Missing +SCENARIO=<number>");
-        if (scenario_id <= 0 || scenario_id > 7)
+        if (scenario_id < 0 || scenario_id > 8)
             $fatal(1, "Invalid scenario ID: %0d", scenario_id);
 
         if (scenario_id == 1)
@@ -387,6 +540,11 @@ module closed_loop_tb;
             csv_path = "results/rapidly_changing_demand.csv";
         else if (scenario_id == 7)
             csv_path = "results/extended_low_generation.csv";
+        else if (scenario_id == 0)
+            csv_path = "results/dead_zone_test.csv";
+        else if (scenario_id == 8)
+            csv_path = "results/fault_cutoff.csv";
+
         csv_file = $fopen(csv_path, "w");
 
         if (csv_file == 0)
@@ -411,6 +569,10 @@ module closed_loop_tb;
             run_rapidly_changing_demand();
         else if (scenario_id == 7)
             run_extended_low_generation();
+        else if (scenario_id == 0)
+            run_dead_zone();
+        else if (scenario_id == 8)
+            run_fault_cutoff();
         
         $display("Final:   SoC=%0.3f state=%0d command=%0.3f A",
                  soc_real, state, $itor($signed(battery_cmd)) / 256.0);

@@ -28,14 +28,14 @@ Current verification results:
 
 - **105 directed checks passed**
 - **0 mismatches across 199 compared samples**
-- **First closed-loop charging scenario passes 7 checks and writes a CSV log**
+- Closed-loop tests cover charging, discharging, changing power, SoC limits, the dead zone, and fault cutoff and clear.
 - The first two of 201 loaded samples are skipped for the two-clock pipeline latency; tolerance is +/-16 LSB
 
 ## Verification Waveforms
 
 ![Fault command cutoff](docs/waveforms/fault-command-cutoff.png)
 
-**Fault cutoff:** entering `FAULT` immediately forces `battery_cmd` to zero.
+**Fault cutoff:** entering `FAULT` forces `battery_cmd` to zero on the same rising clock edge.
 
 ![High-demand boundary](docs/waveforms/high-demand-boundary.png)
 
@@ -69,15 +69,16 @@ stateDiagram-v2
     FAULT --> IDLE: fault absent and clear asserted
 ```
 
-Fault detection has priority over normal operation and immediately sets the battery command to zero.
+Fault detection has priority over normal operation and sets the battery command to zero on the next rising clock edge.
 
 ### Power-decision rules
 
 - `surplus = solar generation - load demand`
 - Positive battery command charges the battery; negative battery command discharges it.
 - The inclusive dead zone is `-2.00 A <= surplus <= +2.00 A`, where the target command is zero.
-- `CHARGING` can only produce a positive command above `+2.00 A`.
-- `DISCHARGING` can only produce a negative command below `-2.00 A`.
+- `CHARGING` targets a positive command above `+2.00 A`.
+- `DISCHARGING` targets a negative command below `-2.00 A`.
+- The rate-limited command may temporarily retain its previous sign after a state or surplus change.
 - High demand means a net deficit greater than `5.00 A` (`surplus < -5.00 A`), not raw load current.
 
 ### Shared Q8.8 values
@@ -97,20 +98,23 @@ For Q8.8 values: `real value = integer value / 256`.
 
 ## Known Open Items
 
-- Five closed-loop scenarios, reusable scenario infrastructure, plotting, and full M3 checks remain.
+- Plot SoC, surplus, state, and command for every scenario; save the images and document the results.
+- Confirm the M3 results are reproducible before tagging `v1.0-sim`.
 
 ## Roadmap
 
 ### V1 - Simulink and SystemVerilog
 
-Build the closed-loop testbench plant and run six scenarios:
+The closed-loop testbench includes the six planned scenarios:
 
-1. High solar and low load - complete
+1. High solar and low load
 2. Low solar and high load
 3. Battery nearly full
 4. Battery nearly empty
 5. Rapidly changing demand
 6. Extended low generation
+
+It also includes a changing-power profile and dedicated dead-zone and fault-cutoff tests.
 
 V1 is complete when these scenarios produce plots for SoC, surplus, state, and command, and the repository is tagged `v1.0-sim`.
 
@@ -160,23 +164,32 @@ vvp tb.vvp
 
 Expected result: **0 mismatches across 199 compared samples**. The first two samples are skipped while the pipeline fills.
 
-### Closed-loop charging scenario
+### Closed-loop scenarios
+
+Compile once, then select a scenario with `+SCENARIO=<number>`:
 
 ```bash
 iverilog -g2012 -o closed_loop.vvp rtl/battery_fsm_pkg.sv rtl/battery_fsm.sv tb/closed_loop_tb.sv
-vvp closed_loop.vvp
+vvp closed_loop.vvp +SCENARIO=1
 ```
 
-Expected summary:
+Each run reports checks and failures, and writes one CSV row per plant step. Check totals include continuous SoC bounds checks and therefore vary by scenario. Missing or unsupported scenario IDs fail. Each run overwrites its CSV and `closed_loop.vcd`.
 
-```text
-7 checks, 0 failures
-ALL CHECKS PASSED
-```
+| ID | Scenario | CSV in `results/` |
+|---:|---|---|
+| 0 | Dead-zone boundaries | `dead_zone_test.csv` |
+| 1 | High solar, low load | `high_solar_low_load.csv` |
+| 2 | Low solar, high load | `low_solar_high_load.csv` |
+| 3 | Changing power | `charging_power.csv` |
+| 4 | Battery nearly full | `nearly_full.csv` |
+| 5 | Battery nearly empty | `nearly_empty.csv` |
+| 6 | Rapidly changing demand | `rapidly_changing_demand.csv` |
+| 7 | Extended low generation | `extended_low_generation.csv` |
+| 8 | Fault cutoff and clear | `fault_cutoff.csv` |
 
-The scenario writes `results/high_solar_low_load.csv` with one row per plant step.
+The simplified plant integrates battery current using a 27 Ah capacity, 0.1-second control timestep, 100x integration compression, and 95% charge and discharge efficiencies. SoC is clamped to `[0, 1]` and converted to Q8.8 for the controller. CSV time uses the uncompressed control timestep. These are simulation assumptions, not physical measurements.
 
-Plot the controller state from the generated CSV:
+The current MATLAB script plots controller state from the scenario 1 CSV:
 
 ```matlab
 run("scripts/plot_closed_loop_results.m")
@@ -197,7 +210,7 @@ SmartEnergyOptimizer.slx     Simulink plant and reference controller
 rtl/                        SystemVerilog controller
 tb/                         RTL testbenches
 vectors/                    Shared Q8.8 regression vectors
-scripts/                    MATLAB vector-export script
+scripts/                    MATLAB vector export and closed-loop plotting
 docs/                       Design notes and waveform results
 archive/                    Previous models and retired test scaffolds
 results/                    Generated closed-loop CSV logs (ignored by Git)
