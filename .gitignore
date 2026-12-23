@@ -46,3 +46,4 @@ codegen/
 
 results/*.csv
 !results/.gitkeep
+results/plots/*.png

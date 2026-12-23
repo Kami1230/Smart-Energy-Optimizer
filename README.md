@@ -98,7 +98,7 @@ For Q8.8 values: `real value = integer value / 256`.
 
 ## Known Open Items
 
-- Plot SoC, surplus, state, and command for every scenario; save the images and document the results.
+- Regenerate and inspect the updated four-signal plots, then document scenario observations.
 - Confirm the M3 results are reproducible before tagging `v1.0-sim`.
 
 ## Roadmap
@@ -189,11 +189,13 @@ Each run reports checks and failures, and writes one CSV row per plant step. Che
 
 The simplified plant integrates battery current using a 27 Ah capacity, 0.1-second control timestep, 100x integration compression, and 95% charge and discharge efficiencies. SoC is clamped to `[0, 1]` and converted to Q8.8 for the controller. CSV time uses the uncompressed control timestep. These are simulation assumptions, not physical measurements.
 
-The current MATLAB script plots controller state from the scenario 1 CSV:
+After generating the desired scenario CSVs, run the MATLAB plotting script:
 
 ```matlab
 run("scripts/plot_closed_loop_results.m")
 ```
+
+The script processes every CSV in `results/`, briefly previews each plot, and saves a PNG in `results/plots/`. Each image shows SoC, surplus and battery command, and controller state; the SoC and dead-zone reference lines are approximate. Generated CSVs and PNGs are ignored by Git, and rerunning the script overwrites matching images.
 
 ### Regenerate the vectors
 
@@ -213,7 +215,7 @@ vectors/                    Shared Q8.8 regression vectors
 scripts/                    MATLAB vector export and closed-loop plotting
 docs/                       Design notes and waveform results
 archive/                    Previous models and retired test scaffolds
-results/                    Generated closed-loop CSV logs (ignored by Git)
+results/                    Generated closed-loop CSV logs and plot images (ignored by Git)
 fw/                         Arduino firmware (planned)
 ```
 
