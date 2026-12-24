@@ -2,7 +2,7 @@
 
 [![MATLAB](https://img.shields.io/badge/MATLAB-Simulink-orange?logo=mathworks&logoColor=white)](https://www.mathworks.com/products/simulink.html)
 [![SystemVerilog](https://img.shields.io/badge/HDL-SystemVerilog-blue)](https://github.com/Kami1230/Smart-Energy-Optimizer)
-[![Status](https://img.shields.io/badge/V1-In%20Progress-yellow)](https://github.com/Kami1230/Smart-Energy-Optimizer)
+[![Status](https://img.shields.io/badge/V1-Complete-green)](https://github.com/Kami1230/Smart-Energy-Optimizer)
 
 A five-state battery and microgrid controller for a simulated microgrid or event venue. It decides when to charge, discharge, shed non-critical load, remain idle, or enter a fault state.
 
@@ -10,7 +10,7 @@ The project is organized into three stages:
 
 | Version | Status | Focus |
 |---|---|---|
-| V1 - Simulink and SystemVerilog | **IN PROGRESS** | Modeling, RTL, fixed-point arithmetic, verification |
+| V1 - Simulink and SystemVerilog | **DONE** | Modeling, RTL, fixed-point arithmetic, verification |
 | V2 - Arduino on the bench | **PLANNED** | Embedded C, serial regression, sensors, and power hardware |
 | V3 - Real-world calibration | **PLANNED / NOT FULLY SCOPED** | Calibrating the Simulink model against physical measurements |
 
@@ -98,7 +98,7 @@ For Q8.8 values: `real value = integer value / 256`.
 
 ## Known Open Items
 
-- Push the `v1.0-sim` tag to publish the simulation baseline.
+- Begin the V2 Arduino port and bench testing.
 
 ## Roadmap
 
@@ -115,7 +115,7 @@ The closed-loop testbench includes the six planned scenarios:
 
 It also includes a changing-power profile and dedicated dead-zone and fault-cutoff tests.
 
-V1 is complete when these scenarios produce plots for SoC, surplus, state, and command, and the repository is tagged `v1.0-sim`.
+V1 is complete: the scenarios produce plots for SoC, surplus, state, and command, and the simulation baseline is tagged `v1.0-sim`.
 
 ### V2 - Arduino on the Bench
 
